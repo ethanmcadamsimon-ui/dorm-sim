@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bates Simulator - Roommate Encounter</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #111;
+      color: #f5f5f5;
+    }
+
+    .game {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    h1 {
+      margin-top: 0;
+      margin-bottom: 16px;
+      font-size: 32px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 20px;
+    }
+
+    .scene-card,
+    .ui-card {
+      background: #1b1b1b;
+      border: 1px solid #333;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    }
+
+    .scene-title {
+      margin: 0 0 10px;
+      font-size: 20px;
+      color: #ddd;
+    }
+
+    .scene {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: linear-gradient(to bottom, #3c3c46 0%, #2a2a32 30%, #6b5b4e 30%, #6b5b4e 100%);
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid #444;
+    }
+
+    .wall-label {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      font-size: 14px;
+      opacity: 0.85;
+      background: rgba(0,0,0,0.35);
+      padding: 6px 10px;
+      border-radius: 999px;
+    }
+
+    .hotspot {
+      position: absolute;
+      border: 2px dashed rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.04);
+      color: #fff;
+      cursor: pointer;
+      transition: 0.18s ease;
+      border-radius: 12px;
+      font-size: 14px;
+    }
+
+    .hotspot:hover {
+      background: rgba(255,255,255,0.1);
+      border-color: rgba(255,255,255,0.4);
+      transform: scale(1.02);
+    }
+
+    .hotspot span {
+      position: absolute;
+      bottom: 6px;
+      left: 8px;
+      background: rgba(0,0,0,0.5);
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+
+    .bed-left {
+      left: 6%;
+      bottom: 13%;
+      width: 28%;
+      height: 28%;
+      background: rgba(120, 150, 200, 0.18);
+    }
+
+    .bed-right {
+      right: 6%;
+      bottom: 13%;
+      width: 28%;
+      height: 28%;
+      background: rgba(200, 140, 120, 0.18);
+    }
+
+    .desk {
+      left: 37%;
+      bottom: 16%;
+      width: 26%;
+      height: 18%;
+      background: rgba(170, 130, 80, 0.18);
+    }
+
+    .speaker {
+      right: 18%;
+      top: 22%;
+      width: 12%;
+      height: 14%;
+      background: rgba(160, 160, 160, 0.18);
+    }
+
+    .poster {
+      left: 12%;
+      top: 18%;
+      width: 14%;
+      height: 26%;
+      background: rgba(180, 180, 220, 0.12);
+    }
+
+    .roommate {
+      right: 34%;
+      bottom: 18%;
+      width: 14%;
+      height: 34%;
+      background: rgba(255,255,255,0.09);
+      border-radius: 18px 18px 8px 8px;
+    }
+
+    .text-box {
+      min-height: 180px;
+      white-space: pre-line;
+      line-height: 1.55;
+      font-size: 17px;
+      margin-bottom: 16px;
+    }
+
+    .choices {
+      display: grid;
+      gap: 10px;
+    }
+
+    .choice-btn,
+    .restart-btn {
+      width: 100%;
+      text-align: left;
+      padding: 12px 14px;
+      background: #262626;
+      color: #f5f5f5;
+      border: 1px solid #3d3d3d;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 15px;
+      transition: 0.18s ease;
+    }
+
+    .choice-btn:hover,
+    .restart-btn:hover {
+      background: #303030;
+    }
+
+    .stats {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid #333;
+      color: #cfcfcf;
+      line-height: 1.7;
+      font-size: 15px;
+    }
+
+    .hint {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #9f9f9f;
+    }
+
+    .locked {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="game">
+    <h1>Bates Simulator</h1>
+
+    <div class="layout">
+      <div class="scene-card">
+        <h2 class="scene-title">First Dorm Room</h2>
+        <div class="scene" id="scene">
+          <div class="wall-label">Click around the room</div>
+
+          <button class="hotspot bed-left" id="bedLeft">
+            <span>Your Bed</span>
+          </button>
+
+          <button class="hotspot bed-right" id="bedRight">
+            <span>Roommate's Bed</span>
+          </button>
+
+          <button class="hotspot desk" id="desk">
+            <span>Desk</span>
+          </button>
+
+          <button class="hotspot speaker" id="speaker">
+            <span>Speaker</span>
+          </button>
+
+          <button class="hotspot poster" id="poster">
+            <span>Poster Tube</span>
+          </button>
+
+          <button class="hotspot roommate" id="roommate">
+            <span>Roommate</span>
+          </button>
+        </div>
+
+        <div class="hint" id="progressHint">
+          Look at the room, then click your roommate when you're ready.
+        </div>
+      </div>
+
+      <div class="ui-card">
+        <div class="text-box" id="textBox"></div>
+        <div class="choices" id="choices"></div>
+
+        <div class="stats" id="stats"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const stats = {
+      GPA: 50,
+      Energy: 50,
+      Social: 50,
+      Sanity: 50
+    };
+
+    const state = {
+      inspected: {
+        bedLeft: false,
+        bedRight: false,
+        desk: false,
+        speaker: false,
+        poster: false
+      },
+      talkedToRoommate: false,
+      firstChoiceMade: false,
+      secondChoiceMade: false
+    };
+
+    const textBox = document.getElementById("textBox");
+    const choices = document.getElementById("choices");
+    const statsBox = document.getElementById("stats");
+    const progressHint = document.getElementById("progressHint");
+
+    function clampStats() {
+      for (const key in stats) {
+        if (stats[key] > 100) stats[key] = 100;
+        if (stats[key] < 0) stats[key] = 0;
+      }
+    }
+
+    function updateStats() {
+      clampStats();
+      statsBox.innerHTML = `
+        <strong>Stats</strong><br>
+        GPA: ${stats.GPA}<br>
+        Energy: ${stats.Energy}<br>
+        Social: ${stats.Social}<br>
+        Sanity: ${stats.Sanity}
+      `;
+    }
+
+    function setText(text) {
+      textBox.innerText = text;
+    }
+
+    function clearChoices() {
+      choices.innerHTML = "";
+    }
+
+    function addChoice(label, onClick) {
+      const btn = document.createElement("button");
+      btn.className = "choice-btn";
+      btn.innerText = label;
+      btn.onclick = onClick;
+      choices.appendChild(btn);
+    }
+
+    function showIntro() {
+      setText(
+`Move-in day.
+
+You push open the dorm room door for the first time.
+
+Two beds. Two desks. One weirdly powerful overhead light.
+
+One side of the room is already half claimed:
+a sweatshirt on the chair,
+a poster tube in the corner,
+and a small speaker sitting on a desk like a warning.
+
+Click around the room.
+Try to get your bearings before this becomes socially binding.`
+      );
+      clearChoices();
+      updateStats();
+    }
+
+    function inspectBedLeft() {
+      state.inspected.bedLeft = true;
+      setText(
+`Your side of the room is untouched.
+
+Blank bed. Empty desk. No personality yet.
+Just possibility and a mild sense of administrative dread.
+
+You suddenly understand how much emotional pressure can fit inside one twin XL mattress.`
+      );
+      clearChoices();
+      updateProgress();
+    }
+
+    function inspectBedRight() {
+      state.inspected.bedRight = true;
+      setText(
+`Your roommate's side is already in progress.
+
+Not fully moved in. Just enough to communicate:
+"I arrived first, and I make choices."
+
+There is something intimate about seeing a stranger's half-unpacked life.`
+      );
+      clearChoices();
+      updateProgress();
+    }
+
+    function inspectDesk() {
+      state.inspected.desk = true;
+      stats.Sanity += 1;
+      setText(
+`The desk is small, functional, and deeply optimistic.
+
+You imagine yourself becoming the kind of person who studies here with focus and grace.
+
+This vision lasts almost three full seconds.`
+      );
+      clearChoices();
+      updateStats();
+      updateProgress();
+    }
+
+    function inspectSpeaker() {
+      state.inspected.speaker = true;
+      stats.Sanity -= 1;
+      setText(
+`The speaker is not huge, which is good.
+
+But it is large enough to raise immediate philosophical questions about boundaries, taste, and whether you are about to learn too much about someone else's music.`
+      );
+      clearChoices();
+      updateStats();
+      updateProgress();
+    }
+
+    function inspectPoster() {
+      state.inspected.poster = true;
+      stats.Social += 1;
+      setText(
+`A poster tube leans in the corner.
+
+This is the purest college object imaginable.
+It could contain art, irony, sincerity, or all three at once.
+
+You respect the mystery.`
+      );
+      clearChoices();
+      updateStats();
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const lookedAtCount = Object.values(state.inspected).filter(Boolean).length;
+
+      if (!state.talkedToRoommate) {
+        if (lookedAtCount >= 3) {
+          progressHint.innerText = "You've seen enough. Click your roommate.";
+        } else {
+          progressHint.innerText = `Look around the room. Objects inspected: ${lookedAtCount}/3 needed.`;
+        }
+      }
+
+      updateStats();
+    }
+
+    function talkToRoommate() {
+      const lookedAtCount = Object.values(state.inspected).filter(Boolean).length;
+
+      if (lookedAtCount < 3) {
+        setText(
+`Your roommate hasn't even fully entered the social frame yet.
+
+Maybe look around first.
+You need at least a little context before beginning a nine-month psychological alliance.`
+        );
+        clearChoices();
+        return;
+      }
+
+      state.talkedToRoommate = true;
+      progressHint.innerText = "Conversation started.";
+
+      setText(
+`Your roommate walks in carrying a duffel bag, iced coffee, and the exact energy of someone you will either genuinely love or study like weather.
+
+They glance at you, then at the room.
+
+"Hey," they say.
+"So... do you care if I play music while I unpack?"`
+      );
+
+      clearChoices();
+      addChoice('“Yeah, totally, go for it.”', () => {
+        stats.Social += 8;
+        stats.Sanity += 3;
+        firstResponse("They smile immediately. Good start. The room feels slightly less hostile and slightly more survivable.");
+      });
+
+      addChoice('“Sure, unless it’s, like... extremely intense?”', () => {
+        stats.Social += 4;
+        stats.Sanity -= 2;
+        firstResponse("They laugh. That's promising. You immediately begin replaying your wording and ranking it against every possible first impression.");
+      });
+
+      addChoice('“As long as we both check in about stuff.”', () => {
+        stats.Sanity += 7;
+        stats.Social -= 1;
+        firstResponse("They nod with respect. You may have accidentally opened with resident-advisor energy, but your boundaries are now canon.");
+      });
+
+      addChoice('Shrug and start unpacking without answering directly.', () => {
+        stats.Social -= 6;
+        stats.Sanity -= 4;
+        firstResponse("They pause, then put music on anyway. Not loud. But now the silence has texture.");
+      });
+
+      updateStats();
+    }
+
+    function firstResponse(resultText) {
+      state.firstChoiceMade = true;
+
+      setText(
+`${resultText}
+
+A few minutes later, your roommate holds up the speaker and half-smiles.
+
+“Okay, serious question:
+are we becoming actual friends,
+or are we doing the polite coexisting thing?”`
+      );
+
+      clearChoices();
+      addChoice('“I’d love to actually be friends.”', () => {
+        stats.Social += 8;
+        stats.Sanity += 2;
+        finishScene("Your roommate grins. The room feels less like an assignment and more like the beginning of a story.");
+      });
+
+      addChoice('“Let’s not force it, but I’m down.”', () => {
+        stats.Social += 3;
+        stats.Sanity += 6;
+        finishScene("Balanced. Mature. A strong opening for two people pretending to be more emotionally regulated than they are.");
+      });
+
+      addChoice('“Honestly, I mostly need the room to feel peaceful.”', () => {
+        stats.Sanity += 8;
+        stats.Social -= 3;
+        finishScene("Fair. Direct. A quiet treaty settles over the room.");
+      });
+
+      addChoice('Make a joke instead of answering.', () => {
+        stats.Social += 2;
+        stats.Sanity -= 1;
+        finishScene("They laugh, which helps. The question is still spiritually unresolved, but not disastrously so.");
+      });
+
+      updateStats();
+    }
+
+    function finishScene(endingText) {
+      state.secondChoiceMade = true;
+      progressHint.innerText = "Roommate encounter complete.";
+
+      setText(
+`${endingText}
+
+First roommate encounter complete.
+
+You have survived the opening exchange:
+the smallest conversation with the largest possible future consequences.`
+      );
+
+      clearChoices();
+
+      const restart = document.createElement("button");
+      restart.className = "restart-btn";
+      restart.innerText = "Restart scene";
+      restart.onclick = () => window.location.reload();
+      choices.appendChild(restart);
+
+      lockScene();
+      updateStats();
+    }
+
+    function lockScene() {
+      document.querySelectorAll(".hotspot").forEach(el => {
+        if (el.id !== "roommate") {
+          el.classList.add("locked");
+        }
+      });
+    }
+
+    document.getElementById("bedLeft").onclick = inspectBedLeft;
+    document.getElementById("bedRight").onclick = inspectBedRight;
+    document.getElementById("desk").onclick = inspectDesk;
+    document.getElementById("speaker").onclick = inspectSpeaker;
+    document.getElementById("poster").onclick = inspectPoster;
+    document.getElementById("roommate").onclick = talkToRoommate;
+
+    showIntro();
+  </script>
+</body>
+</html>
